@@ -7,6 +7,11 @@ CATA_ATTRS <- c(
 
 JAR_ATTRS <- c("jar_temp", "flavor_intensity", "acidity", "mouthfeel")
 
+JAR_LABELS <- c(
+  jar_temp = "Température", flavor_intensity = "Intensité aromatique",
+  acidity = "Acidité", mouthfeel = "Texture"
+)
+
 PHYS_CHEM <- c("tds", "pe", "ph", "titratable_acidity", "brew_temp", "pour_temp", "temp_90s")
 
 CATA_LABELS <- c(

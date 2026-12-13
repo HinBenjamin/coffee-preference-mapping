@@ -19,11 +19,13 @@ seule fois. Les identifiants personnels ont été supprimés par les auteurs.
 
 ## Publications associées
 
-- Cotter, A. R., Ristenpart, W. D., & Guinard, J.-X. (2021). Consumer
-  preferences for black coffee are spread over a wide range of brew strengths
-  and extraction yields. *Journal of Food Science*.
+- Cotter, A. R., Batali, M. E., Ristenpart, W. D., & Guinard, J.-X. (2021).
+  Consumer preferences for black coffee are spread over a wide range of brew
+  strengths and extraction yields. *Journal of Food Science*, 86(1), 194–205.
+  <https://doi.org/10.1111/1750-3841.15561>.
 - Ristenpart, W. D., Cotter, A. R., & Guinard, J.-X. (2022). Impact of beverage
-  temperature on consumer preferences for black coffee. *Scientific Reports*.
+  temperature on consumer preferences for black coffee. *Scientific Reports*,
+  12, 20621. <https://doi.org/10.1038/s41598-022-23904-4>.
 
 ## Dictionnaire des variables
 

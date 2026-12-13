@@ -1,0 +1,465 @@
+---
+title: "Préférence consommateur et profil sensoriel : 27 cafés noirs"
+subtitle: "Analyse factorielle multi-blocs, décomposition de la variance et prédiction"
+author: "À compléter"
+date: "2026-12-13"
+lang: fr
+format:
+  pdf:
+    pdf-engine: xelatex
+    documentclass: article
+    papersize: a4
+    geometry: margin=2.5cm
+    fontsize: 11pt
+    number-sections: true
+    colorlinks: true
+    keep-tex: true
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{float}
+bibliography: references.bib
+abstract: |
+  Cent dix-huit consommateurs ont noté 27 cafés noirs préparés selon un plan
+  factoriel complet (3 températures × 3 concentrations × 3 taux d'extraction),
+  soit 3 186 dégustations. Nous combinons analyse factorielle multi-blocs
+  (ACP, AFC, AFM, CAH), décomposition de la variance par modèles mixtes,
+  prédiction PLS à validation groupée et mapping de préférence externe.
+  Les différences entre cafés expliquent 1,6 % de la variance du liking, contre
+  16,9 % pour les différences entre juges : l'essentiel de la variance (81,5 %)
+  est une interaction juge × café. Au niveau produit, le profil physico-chimique
+  prédit correctement le liking moyen (Q² = 0,33 ; test de permutation
+  p = 0,002) et l'ajout du profil CATA double la variance expliquée
+  (Q² = 0,56 ; p = 0,001). Au niveau individuel, en revanche, ni la PLS ni la
+  forêt aléatoire ne battent la moyenne du café (R² proche de 0) : la préférence
+  individuelle n'est pas prédictible à partir de 27 produits. Deux segments de
+  consommateurs se dessinent (60 et 58 personnes), l'un orienté vers les cafés
+  forts et très extraits, l'autre vers 90 °C et une concentration plus faible ;
+  leur stabilité est modérée (Jaccard de 0,51) et leur recouvrement avec les
+  segments publiés partiel (ARI = 0,29). Les pénalités JAR sont dominées par
+  l'intensité aromatique (−1,86 pour « trop intense »). Le résultat principal
+  est donc un résultat de mesure : ce qui est prédictible est le produit moyen,
+  pas la personne.
+keywords: [analyse sensorielle, CATA, AFM, préférence, café, validation croisée]
+---
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+res <- readRDS("results.rds")
+source("../R/data.R")
+fmt <- function(x, d = 2) sub("\\.", ",", formatC(x, format = "f", digits = d))
+```
+
+## Abstract {.unnumbered}
+
+One hundred and eighteen consumers rated 27 black coffees prepared in a full
+factorial design (3 temperatures × 3 concentrations × 3 extraction yields),
+for 3 186 tastings. We combine multi-block factor analysis (PCA, CA, MFA,
+hierarchical clustering), variance decomposition with mixed models, PLS
+prediction under grouped cross-validation, and external preference mapping.
+Differences between coffees account for 1.6 % of liking variance, against
+16.9 % for differences between judges; most of the variance (81.5 %) is a
+judge × coffee interaction. At product level, the physico-chemical profile
+predicts mean liking well (Q² = 0.33; permutation test p = 0.002) and adding
+the CATA profile doubles the explained variance (Q² = 0.56; p = 0.001). At the
+individual level, however, neither PLS nor random forests beat the coffee mean
+(R² near 0): individual preference is not predictable from 27 products. Two
+consumer segments emerge (60 and 58 people), one oriented towards strong,
+highly extracted coffees, the other towards 90 °C and lower concentration;
+their stability is moderate (Jaccard 0.51) and their overlap with the
+published segments is partial (ARI = 0.29). JAR penalties are dominated by
+flavour intensity (−1.86 for “too intense”). The main result is therefore a
+measurement result: what is predictable is the average product, not the person.
+
+## Introduction
+
+La préférence pour le café noir est réputée difficile à modéliser : elle varie
+fortement d'un consommateur à l'autre, et les descripteurs sensoriels sont
+eux-mêmes correlés à la préparation. Le jeu de données de Cotter et al.
+[@cotter2021] permet de traiter la question sans approximation, car il croise
+un plan expérimental contrôlé avec un panel de consommateurs et des mesures
+physico-chimiques. Les mêmes auteurs ont montré que la température de service
+modifie la préférence [@ristenpart2022], et une étude récente prédit le liking
+par apprentissage automatique sur données sensorielles [@gunning2026].
+
+Ce rapport ne refait pas ces analyses : il les met en regard. Il poursuit
+quatre objectifs, présentés en section 3 : décrire la structure sensorielle des
+27 cafés, attribuer la variance du liking à ses sources, mesurer ce qui est
+réellement prédictible, et traduire le tout en recommandations de préparation.
+
+## Données et plan expérimental
+
+Le fichier public (`data/raw/cotter_dataset.csv`, CC0) contient
+`r res$dim[1]` lignes et `r res$dim[2]` colonnes, sans valeur manquante. Chaque
+ligne est une dégustation : un consommateur (`judge`), un café (`brew`), une
+note de liking de 1 à 9, quatre adéquations JAR (température, intensité
+aromatique, acidité, texture), 17 attributs CATA binaires et des mesures
+physico-chimiques de la tasse (TDS, taux d'extraction, pH, acidité titrable,
+températures).
+
+Le plan est un factoriel complet 3 × 3 × 3 : trois températures cibles
+(87, 90, 93 °C), trois concentrations (TDS 1,0 ; 1,25 ; 1,5 %) et trois taux
+d'extraction (16, 20, 24 %). Les 27 cafés sont dégustés par les
+`r res$n_judge` consommateurs, soit `r res$n_judge * res$n_brew` dégustations ;
+la matrice juge × café est complète. Le liking moyen est de
+`r fmt(res$liking_mean)` (écart-type `r fmt(res$liking_sd)`), avec des moyennes
+par café comprises entre 5,16 et 6,41 : l'échelle est utilisée sur une plage
+étroite. L'intention d'achat moyenne est de `r fmt(res$purchase_mean)` sur 5 et
+corrèle fortement avec le liking (Spearman $\rho$ = 0,79) ; elle est traitée comme
+descriptive, jamais comme variable réponse principale.
+
+```{r}
+#| echo: false
+#| label: tbl-design
+#| tbl-cap: "Plan expérimental et volumétrie."
+knitr::kable(
+  data.frame(
+    Facteur = c("Température cible", "Concentration (TDS)", "Extraction"),
+    Niveaux = c("87 / 90 / 93 °C", "1,0 / 1,25 / 1,5 %", "16 / 20 / 24 %")
+  ),
+  booktabs = TRUE, row.names = FALSE, col.names = c("Facteur", "Niveaux")
+)
+```
+
+Chaque consommateur ne déguste chaque café qu'une fois. Cette propriété du plan
+est décisive pour l'interprétation de la section 5 : le terme résiduel contient
+à la fois le bruit de mesure et l'interaction juge × café, qui ne peuvent pas
+être séparés.
+
+## Ce que cette étude ajoute
+
+Quatre apports distinguent ce travail des analyses publiées sur le même jeu de
+données.
+
+1. **Une lecture multi-blocs.** L'AFM [@husson2017] traite ensemble
+   physico-chimie, CATA et JAR, au lieu de choisir un seul bloc de
+   descripteurs. On voit ainsi quels blocs portent l'information et lesquels
+   sont redondants.
+2. **Une attribution de variance.** Les modèles mixtes quantifient la part du
+   produit, du juge et du résidu, avec intervalle bootstrap sur les juges.
+   C'est la question préalable à toute prédiction : y a-t-il un signal produit
+   à prédire ?
+3. **Une validation sans fuite.** La prédiction produit est validée en
+   leave-one-product-out ; la prédiction consommateur en
+   GroupKFold par juge, avec pour référence la moyenne du café calculée
+   *sur les juges d'entraînement seulement*. Les intervalles viennent d'un
+   bootstrap par grappes (juges) et d'un test de permutation.
+4. **Une carte de décision.** Les pénalités JAR et la surface de préférence
+   TDS × extraction sont estimées par segment, ce qui transforme un modèle
+   descriptif en recommandation de réglage.
+
+Les sections suivantes suivent cet ordre et rapportent les valeurs observées,
+y compris lorsque le résultat est négatif.
+
+## Structure sensorielle des cafés
+
+Trois analyses complémentaires décrivent les 27 cafés.
+
+L'ACP du bloc physico-chimique résume `r fmt(res$pca_eig[1, 2], 1)` % de la
+variance sur le premier axe et `r fmt(res$pca_eig[2, 2], 1)` % sur le second,
+soit `r fmt(res$pca_eig[2, 3], 1)` % cumulés (Figure @fig-pca). Toutes les
+analyses factorielles sont réalisées avec FactoMineR [@le2008]. L'axe 1 est un
+axe de température (corrélations de 0,88 à 0,93 avec les trois mesures de
+température) ; l'axe 2 oppose concentration et acidité titrable (0,78 et 0,83)
+au pH (−0,80).
+
+![ACP du profil physico-chimique des 27 cafés.](figures/fig-pca.pdf){#fig-pca width=88%}
+
+L'AFC du profil CATA [@ares2014] (Figure @fig-ca) porte `r fmt(res$ca_eig[1, 2], 1)` % sur
+l'axe 1 et `r fmt(res$ca_eig[2, 2], 1)` % sur l'axe 2. L'axe 1 oppose les
+descripteurs céréales, sucré et thé/floral (coordonnées 0,35 ; 0,30 ; 0,29) aux
+descripteurs épais, acide, brûlé, amer et caoutchouc (−0,30 à −0,16) : c'est un
+axe de développement aromatique, du plus « vert » au plus « extrait ». L'axe 2
+isole les agrumes.
+
+![AFC du profil perçu (17 attributs CATA).](figures/fig-ca.pdf){#fig-ca width=88%}
+
+L'AFM réunit les trois blocs (Figure @fig-mfa). Les deux premiers axes
+expliquent `r fmt(res$mfa_eig[1, 2], 1)` % et `r fmt(res$mfa_eig[2, 2], 1)` %
+de l'inertie. Sur l'axe 1, les contributions des blocs sont équilibrées
+(physico-chimie `r fmt(res$mfa_group[1, 1], 1)` %, CATA
+`r fmt(res$mfa_group[2, 1], 1)` %, JAR `r fmt(res$mfa_group[3, 1], 1)` %) ;
+sur l'axe 2, la physico-chimie domine (`r fmt(res$mfa_group[1, 2], 1)` %).
+Autrement dit, le premier axe est un consensus sensoriel partagé par les trois
+blocs, le second une distinction de composition.
+
+![AFM des 27 cafés sur les blocs physico-chimie, CATA et JAR.](figures/fig-mfa.pdf){#fig-mfa width=88%}
+
+La CAH sur les trois premières coordonnées AFM retient deux classes
+(silhouette moyenne 0,447 ; Figure @fig-dendro). La coupure recouvre presque
+exactement la concentration : 9 cafés à TDS 1,0 d'un côté, les 18 cafés à
+TDS 1,25–1,5 de l'autre. Le liking moyen des deux classes est pratiquement
+identique (5,90 contre 5,83). **La structure des produits est donc une
+structure de préparation, pas une structure de préférence** : la classification
+des cafés ne dit rien, à elle seule, de ce que les consommateurs aiment.
+
+![CAH des cafés sur les coordonnées AFM (k = 2).](figures/fig-dendro.pdf){#fig-dendro width=80%}
+
+## D'où vient la variance du liking ?
+
+Un modèle mixte croisé `liking ~ 1 + (1 | juge) + (1 | café)` décompose la
+variance (Tableau @tbl-variance, Figure @fig-variance). Les différences entre
+juges représentent 16,9 % de la variance totale (IC bootstrap 95 % :
+12,0–22,1 %), les différences entre cafés 1,6 % (1,2–3,4 %), et le résidu
+81,5 % (75,7–85,7 %). L'ajout des covariables TDS, extraction et température ne
+modifie pas cette répartition (16,96 / 1,48 / 81,56 %), ce qui indique que les
+effets fixes agissent surtout à l'intérieur des cafés, pas sur leur classement.
+
+```{r}
+#| echo: false
+#| label: tbl-variance
+#| tbl-cap: "Décomposition de la variance du liking (modèle nul, bootstrap par juges, B = 500)."
+tab <- data.frame(
+  Composante = c("Juge", "Café", "Résidu"),
+  Variance = fmt(res$vp_null$variance),
+  Part = fmt(100 * res$vp_null$share),
+  IC = sprintf("[%s ; %s]", fmt(100 * res$bv_ci[1, ]), fmt(100 * res$bv_ci[2, ]))
+)
+knitr::kable(tab, booktabs = TRUE, row.names = FALSE,
+             col.names = c("Composante", "Variance", "Part (%)", "IC 95 %"))
+```
+
+![Part de la variance du liking attribuée au juge, au café et au résidu.](figures/fig-variance.pdf){#fig-variance width=78%}
+
+Conséquence directe : le signal produit est faible mais non nul, et il est
+noyé dans une interaction juge × café que le plan ne permet pas d'isoler. Toute
+prédiction devra donc être évaluée à deux niveaux, le produit moyen et la
+personne, avec des attentes très différentes.
+
+## Prédire le liking moyen d'un café
+
+La cible est ici le liking moyen des 27 cafés. Deux modèles PLS sont comparés
+en leave-one-product-out : le premier n'utilise que les 7 variables
+physico-chimiques, le second ajoute les 17 fréquences CATA. La qualité est
+mesurée par Q² (R² de validation croisée) et un test de permutation à 999
+réplications.
+
+```{r}
+#| echo: false
+#| label: tbl-pred
+#| tbl-cap: "Prédiction du liking moyen par café (PLS, leave-one-product-out)."
+pred_tab <- data.frame(
+  Prédicteurs = c("Physico-chimie (7)", "Physico-chimie + CATA (24)"),
+  Q2 = fmt(c(res$lo1$q2, res$lo2$q2), 3),
+  RMSE = fmt(c(res$lo1$rmse, res$lo2$rmse), 3),
+  Composantes = c(res$lo1$ncomp, res$lo2$ncomp),
+  p = fmt(c(res$per1$p_value, res$per2$p_value), 3)
+)
+knitr::kable(pred_tab, booktabs = TRUE, row.names = FALSE,
+             col.names = c("Prédicteurs", "Q²", "RMSE", "Composantes", "p (permutation)"))
+```
+
+Le modèle physico-chimique atteint Q² = `r fmt(res$lo1$q2, 3)` avec
+`r res$lo1$ncomp` composantes (p = `r fmt(res$per1$p_value, 3)`). Le modèle
+complet atteint Q² = `r fmt(res$lo2$q2, 3)` avec `r res$lo2$ncomp` composantes
+(p = `r fmt(res$per2$p_value, 3)`) : le profil sensoriel perçu apporte donc
+deux fois plus d'information que la seule composition mesurée. Ce résultat doit
+être lu avec prudence, car les fréquences CATA proviennent des mêmes
+consommateurs que le liking ; il mesure la cohérence perception–plaisir, pas
+une prédiction indépendante.
+
+Les variables les plus contributives (VIP) sont le pH (1,53), puis quatre
+attributs CATA : noisette (1,47), torréfié (1,45), caoutchouc (1,26) et acide
+(1,19). L'acidité titrable arrive ensuite (1,03). Le liking moyen est donc
+associé à un profil aromatique précis, pas seulement à la force de la tasse.
+
+## Prédire le liking d'un consommateur
+
+La question change d'échelle. On cherche ici à prédire la note d'une personne
+pour un café qu'elle n'a pas noté. Le protocole est un GroupKFold par juge
+(5 groupes, 10 répétitions) : un consommateur est entièrement dans un seul pli,
+donc jamais vu à l'entraînement. Deux modèles sont comparés, PLS et forêt
+aléatoire, à deux références calculées sur les juges d'entraînement : la moyenne
+globale et la moyenne du café.
+
+```{r}
+#| echo: false
+#| label: tbl-cv
+#| tbl-cap: "Validation groupée par juge (5 plis × 10 répétitions), moyennes sur les plis."
+cv_tab <- rbind(
+  data.frame(Modele = "PLS", Metrique = c("RMSE", "MAE", "R²", "RMSE vs moyenne café", "RMSE vs moyenne globale"),
+             Valeur = round(colMeans(res$cvp[, c("rmse", "mae", "r2", "rmse_product", "rmse_global")]), 3)),
+  data.frame(Modele = "Forêt aléatoire", Metrique = c("RMSE", "MAE", "R²", "RMSE vs moyenne café", "RMSE vs moyenne globale"),
+             Valeur = round(colMeans(res$cvr[, c("rmse", "mae", "r2", "rmse_product", "rmse_global")]), 3))
+)
+cv_tab$Valeur <- fmt(cv_tab$Valeur, 3)
+knitr::kable(tidyr::pivot_wider(cv_tab, names_from = "Modele", values_from = "Valeur"),
+             booktabs = TRUE,
+             col.names = c("Métrique", "PLS", "Forêt aléatoire"))
+```
+
+Le résultat est net et négatif. Les deux modèles obtiennent un RMSE de
+`r fmt(mean(res$cvp$rmse), 3)` (IC bootstrap 95 % : `r fmt(res$cip$lower, 3)`–`r fmt(res$cip$upper, 3)`),
+soit exactement le RMSE de la moyenne du café
+(`r fmt(mean(res$cvp$rmse_product), 3)`) et à peine mieux que la moyenne
+globale (`r fmt(mean(res$cvp$rmse_global), 3)`). Le R² est nul
+(`r fmt(mean(res$cvp$r2), 3)`). En d'autres termes, **connaître la composition
+du café n'aide pas à prédire la note d'un consommateur particulier** : la
+moyenne du café suffit, et elle est déjà contenue dans les notes d'entraînement.
+
+Ce n'est pas un échec de modélisation, c'est le reflet de la section 5 : avec
+une interaction juge × café de 81 % et une seule note par cellule, il n'existe
+pas de signal individuel stable à apprendre sur 27 produits.
+
+## Mapping de préférence externe
+
+Le mapping externe projette les préférences individuelles sur les axes AFM. Un
+modèle linéaire est ajusté pour chaque consommateur (liking ~ Dim1 + Dim2), puis
+évalué en leave-one-product-out : 26 cafés servent à estimer les coefficients,
+le 27e à tester la prédiction. Cette procédure est répétée pour chaque café et
+chaque consommateur.
+
+En ajustement, le R² médian par consommateur est de
+`r fmt(res$pm_median_r2, 3)` (maximum `r fmt(res$pm_r2[6], 3)`) : les axes
+factoriels expliquent donc très peu la préférence individuelle. En validation
+LOPO, le R² médian devient `r fmt(res$lopo_r2[3], 3)` et le RMSE médian
+`r fmt(res$lopo_rmse[3], 3)`. Un R² négatif signifie que le modèle fait moins
+bien que la moyenne du consommateur. **Le mapping externe n'est donc pas
+validé au niveau individuel** ; il ne devient utile que moyenné par segment,
+ce qui est précisément l'objet de la section suivante.
+
+![Mapping de préférence externe : position des cafés et directions de préférence individuelles.](figures/fig-prefmap.pdf){#fig-prefmap width=88%}
+
+## Segments de consommateurs et stabilité
+
+Une CAH sur les profils de liking centrés par consommateur (corrélation entre
+personnes) retient deux segments (silhouette moyenne 0,040), de 60 et
+58 personnes. La stabilité est évaluée par 500 rééchantillonnages bootstrap des
+juges : l'indice de Jaccard moyen du segment 1 est de
+`r fmt(res$stab$jaccard[1], 2)`, celui du segment 2 de
+`r fmt(res$stab$jaccard[2], 2)`. Le recouvrement avec les segments publiés dans
+le jeu de données est partiel (ARI = `r fmt(res$ari, 2)`).
+
+```{r}
+#| echo: false
+#| label: tbl-segments
+#| tbl-cap: "Trois meilleurs cafés et liking moyen par segment."
+best <- do.call(rbind, lapply(sort(unique(res$seg_means$segment)), function(k) {
+  s <- res$seg_means[res$seg_means$segment == k, ]
+  s <- s[order(-s$mean_liking), ][1:3, ]
+  data.frame(Segment = k, Rang = 1:3, Café = s$brew, Liking = fmt(s$mean_liking))
+}))
+knitr::kable(best, booktabs = TRUE, row.names = FALSE,
+             col.names = c("Segment", "Rang", "Café", "Liking moyen"))
+```
+
+Les profils sont interprétables. Le segment 1 (60 personnes, liking moyen 5,98)
+place en tête 93-1.5-24 (6,73), 87-1.5-16 (6,53) et 93-1.25-16 (6,43) : cafés
+forts, très extraits, servis chauds. Le segment 2 (58 personnes, 5,72) préfère
+90-1.0-20 (6,74), 90-1.0-16 (6,34) et 90-1.0-24 (6,24) : température médiane et
+concentration basse (Figure @fig-segments). L'écart entre les deux segments
+reste modeste (0,26 point de liking), ce qui est cohérent avec la faible
+silhouette.
+
+![Profils de liking des deux segments sur les 27 cafés.](figures/fig-segments.pdf){#fig-segments width=92%}
+
+## Pénalités JAR
+
+Les quatre adéquations JAR sont recodées en « trop peu », « juste » et « trop »
+(1–2, 3, 4–5) ; la pénalité suit la logique classique des données JAR
+[@meullenet2007]. Elle est l'écart de liking au groupe « juste », avec un
+IC bootstrap par juges (B = 1 000).
+
+```{r}
+#| echo: false
+#| label: tbl-jar
+#| tbl-cap: "Pénalités JAR par attribut (écart au liking du groupe « juste »)."
+jar_tab <- res$jar
+jar_tab$attribute <- unname(JAR_LABELS[jar_tab$attribute])
+jar_tab <- jar_tab[jar_tab$group != "juste", ]
+jar_tab$ic <- sprintf("[%s ; %s]", fmt(jar_tab$lower), fmt(jar_tab$upper))
+knitr::kable(
+  data.frame(
+    Attribut = jar_tab$attribute,
+    Ecart = jar_tab$group,
+    `Pénalité` = fmt(jar_tab$penalty),
+    `Non-JAR (%)` = fmt(100 * jar_tab$pct_non_jar),
+    IC = jar_tab$ic
+  ),
+  booktabs = TRUE, row.names = FALSE,
+  col.names = c("Attribut", "Écart", "Pénalité", "Non-JAR (%)", "IC 95 %")
+)
+```
+
+Deux enseignements. D'abord, l'intensité aromatique domine : « trop intense »
+coûte `r fmt(res$jar$penalty[res$jar$attribute == "flavor_intensity" & res$jar$group == "trop"], 2)`
+point de liking et « trop peu intense »
+`r fmt(res$jar$penalty[res$jar$attribute == "flavor_intensity" & res$jar$group == "trop peu"], 2)`.
+L'asymétrie est marquée : la sur-intensité est plus pénalisée que le manque.
+Ensuite, 47,4 % des dégustations jugent l'intensité non optimale, contre 38,8 %
+pour la température et 37,9 % pour la texture. L'acidité est également
+coûteuse dans les deux sens
+(`r fmt(res$jar$penalty[res$jar$attribute == "acidity" & res$jar$group == "trop peu"], 2)`
+et `r fmt(res$jar$penalty[res$jar$attribute == "acidity" & res$jar$group == "trop"], 2)`).
+
+![Pénalités JAR avec intervalles bootstrap à 95 %.](figures/fig-jar.pdf){#fig-jar width=85%}
+
+## Surface de préférence TDS × extraction
+
+Pour chaque segment, un modèle quadratique relie le liking moyen des cafés à
+leurs TDS et à leur taux d'extraction mesurés, puis est évalué sur une grille
+régulière. Les optima se situent aux deux extrémités du plan : le segment 1
+culmine à TDS 1,59 % et extraction 25,9 % (liking prédit 6,42), le segment 2 à
+TDS 0,95 % et extraction 19,8 % (6,24). Ces points sont **sur le bord du domaine
+observé** (TDS 0,95–1,63 % ; extraction 16,2–25,9 %) : la surface décrit les
+données, elle n'extrapole pas.
+
+![Surface de préférence du segment 1 (TDS × extraction).](figures/fig-surface-s1.pdf){#fig-surface-s1 width=62%}
+
+![Surface de préférence du segment 2 (TDS × extraction).](figures/fig-surface-s2.pdf){#fig-surface-s2 width=62%}
+
+La lecture opérationnelle est simple : pour le segment 1, augmenter
+simultanément concentration et extraction ; pour le segment 2, rester autour de
+1,0 % de TDS avec une extraction proche de 20 %. Les deux recommandations sont
+opposées, ce qui explique qu'aucun réglage unique ne satisfasse tout le monde.
+
+## Limites
+
+1. **Une note par cellule.** Le résidu du modèle mixte confond bruit et
+   interaction juge × café. Sans répétition, l'ICC du produit est un minorant de
+   son effet réel.
+2. **Vingt-sept produits.** C'est peu pour une validation externe. Les Q²
+   produit ont une incertitude non quantifiée : avec 27 points, un intervalle
+   de confiance sur Q² serait trompeur.
+3. **CATA et liking par les mêmes juges.** Le gain de Q² (0,33 → 0,56) mesure
+   une cohérence, pas une prédiction indépendante.
+4. **Segments fragiles.** Silhouette 0,04, Jaccard 0,51, ARI 0,29 : les
+   segments sont des tendances, pas des groupes disjoints.
+5. **Plage de liking étroite.** Les moyennes par café vont de 5,16 à 6,41 sur
+   une échelle de 1 à 9 ; un RMSE de 0,17 au niveau produit est bon en relatif,
+   mais porte sur un signal de faible amplitude.
+6. **Intention d'achat descriptive.** Elle corrèle au liking ($\rho$ = 0,79) mais
+   n'est pas modélisée, faute de pouvoir la traiter comme une préférence
+   indépendante.
+
+## Reproductibilité
+
+Tout est exécutable depuis la racine du dépôt :
+
+```bash
+Rscript -e 'renv::restore()'     # dépendances figées dans renv.lock
+Rscript R/run_analysis.R         # results.rds + figures
+quarto render report/report.qmd  # PDF et .tex
+Rscript -e 'testthat::test_dir("tests/testthat")'
+```
+
+`R/run_analysis.R` produit `report/results.rds`, que le rapport lit sans
+recalculer : le rendu est rapide et strictement reproductible. Les tests
+(testthat) couvrent le chargement, la validation du plan, les agrégations, les
+analyses factorielles, les modèles mixtes, la prédiction, le mapping et la
+segmentation. Le code est sous licence MIT, le texte et les figures sous
+CC-BY-4.0, les données sous CC0. L'environnement complet est dans
+`renv.lock` ; la version de R utilisée figure dans l'annexe ci-dessous
+[@rcore2026].
+
+## Annexe : environnement d'exécution {.unnumbered}
+
+```{r}
+#| echo: false
+#| results: asis
+cat("\\begin{verbatim}\n")
+print(utils::sessionInfo())
+cat("\\end{verbatim}\n")
+```

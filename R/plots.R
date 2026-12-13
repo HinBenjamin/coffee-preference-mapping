@@ -56,8 +56,8 @@ plot_segments <- function(segment_means) {
       x = "Café (condition de préparation)", y = "Liking moyen",
       colour = "Segment", title = "Profils de liking par segment"
     ) +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, vjust = 0.5, size = 6)) +
-    theme_sensory()
+    theme_sensory() +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, vjust = 0.5, size = 6))
 }
 
 plot_preference_map <- function(coords, models) {
