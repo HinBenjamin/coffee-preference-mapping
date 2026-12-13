@@ -7,6 +7,10 @@ factoriel complet (3 températures × 3 concentrations × 3 taux d'extraction).
 **Rapport complet : [`report/report.pdf`](report/report.pdf)** (LaTeX, français,
 résumé anglais).
 
+[![Première page du rapport](report/preview.png)](report/report.pdf)
+
+Projet réalisé par **Benjamin Hin**.
+
 ## La question
 
 Qu'est-ce qui, dans un café, explique qu'on l'aime ? Et surtout : qu'est-ce qui
