@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Préférence consommateur et profil sensoriel : 27 cafés noirs"
+abstract: >-
+  Étude reproductible de la préférence de 118 consommateurs pour 27 cafés noirs :
+  analyse factorielle multi-blocs, décomposition de la variance, prédiction,
+  mapping de préférence et segmentation.
+authors:
+  - family-names: "À compléter"
+    given-names: "À compléter"
+version: 1.0.0
+date-released: "2026-12-13"
+license: MIT
+references:
+  - type: dataset
+    title: "Consumer preference data for black coffee"
+    authors:
+      - family-names: Ristenpart
+        given-names: William
+      - family-names: Cotter
+        given-names: Andrew R.
+      - family-names: Guinard
+        given-names: Jean-Xavier
+    doi: 10.25338/B8993H
+    license: CC0-1.0
