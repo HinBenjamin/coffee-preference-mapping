@@ -1,7 +1,7 @@
 ---
 title: "Préférence consommateur et profil sensoriel : 27 cafés noirs"
 subtitle: "Analyse factorielle multi-blocs, décomposition de la variance et prédiction"
-author: "À compléter"
+author: "Benjamin Hin"
 date: "2026-12-13"
 lang: fr
 format:

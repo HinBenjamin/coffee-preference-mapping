@@ -6,8 +6,8 @@ abstract: >-
   analyse factorielle multi-blocs, décomposition de la variance, prédiction,
   mapping de préférence et segmentation.
 authors:
-  - family-names: "À compléter"
-    given-names: "À compléter"
+  - family-names: "Hin"
+    given-names: "Benjamin"
 version: 1.0.0
 date-released: "2026-12-13"
 license: MIT
